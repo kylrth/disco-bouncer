@@ -4,10 +4,12 @@ linters:
   disable:
     - depguard  # We have no restrictions on dependencies.
     - err113  # I think it's ok to include info in errors without defining a new type.
-    - exhaustruct  # This doesn't make sense to check for in most cases.
+    - exhaustruct  # replaced by exhaustruct_v5
+    - exhaustruct_v5  # This doesn't make sense to check for in most cases.
     - forbidigo  # nothing to forbid
     - gochecknoglobals  # I don't think globals should be universally disallowed.
     - gochecknoinits  # I don't think init should be universally disallowed.
+    - gomodguard  # replaced by gomodguard_v2
     - mnd  # prefer goconst
     - nonamedreturns  # disagree
     - tagliatelle  # We have to use the JSON fields from the API.

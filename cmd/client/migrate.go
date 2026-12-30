@@ -73,7 +73,7 @@ func init() {
 
 func isMigrateHeader(line []string) bool {
 	return line[0] == "id" &&
-		line[1] == "name" &&
+		line[1] == "name" && //nolint:goconst // nah
 		line[2] == "key"
 }
 

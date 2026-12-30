@@ -7,7 +7,7 @@ import (
 	"strconv"
 
 	"github.com/cobaltspeech/log"
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 	"github.com/kylrth/disco-bouncer/internal/db"
 )
 
@@ -21,11 +21,11 @@ func AddCRUDHandlers(l log.Logger, app *fiber.App, table *db.UserTable) {
 
 // GetAllUsers sends the entire users table, possibly filtered by provided query parameters.
 func GetAllUsers(l log.Logger, table *db.UserTable) fiber.Handler {
-	return func(c *fiber.Ctx) error {
+	return func(c fiber.Ctx) error {
 		// get filter values
 		keyHash := c.Query("keyHash", "")
 
-		users, err := table.GetUsers(c.Context(), db.WithKeyHash(keyHash))
+		users, err := table.GetUsers(c.RequestCtx(), db.WithKeyHash(keyHash))
 		if err != nil {
 			return serverError(l, c, "Database error", err)
 		}
@@ -36,7 +36,7 @@ func GetAllUsers(l log.Logger, table *db.UserTable) fiber.Handler {
 
 // GetUser sends the information of the user with the specified ID.
 func GetUser(l log.Logger, table *db.UserTable) fiber.Handler {
-	return func(c *fiber.Ctx) error {
+	return func(c fiber.Ctx) error {
 		id, err := strconv.Atoi(c.Params("id"))
 		if err != nil {
 			l.Debug("msg", "invalid ID", "error", err, "id", c.Params("id"))
@@ -44,7 +44,7 @@ func GetUser(l log.Logger, table *db.UserTable) fiber.Handler {
 			return c.Status(http.StatusBadRequest).SendString(fmt.Sprintf("Invalid ID: %v", err))
 		}
 
-		u, err := table.GetUser(c.Context(), id)
+		u, err := table.GetUser(c.RequestCtx(), id)
 		if err != nil {
 			if errors.Is(err, db.ErrNoUser) {
 				return c.Status(http.StatusNotFound).SendString("User not found")
@@ -59,14 +59,14 @@ func GetUser(l log.Logger, table *db.UserTable) fiber.Handler {
 
 // CreateUser creates a new user and returns the ID.
 func CreateUser(l log.Logger, table *db.UserTable) fiber.Handler {
-	return func(c *fiber.Ctx) error {
+	return func(c fiber.Ctx) error {
 		var user db.User
-		err := c.BodyParser(&user)
+		err := c.Bind().Body(&user)
 		if err != nil {
 			return c.Status(http.StatusBadRequest).SendString(err.Error())
 		}
 
-		user.ID, err = table.CreateUser(c.Context(), &user)
+		user.ID, err = table.CreateUser(c.RequestCtx(), &user)
 		if err != nil {
 			return serverError(l, c, "Database error", err)
 		}
@@ -77,7 +77,7 @@ func CreateUser(l log.Logger, table *db.UserTable) fiber.Handler {
 
 // UpdateUser updates the information for a user.
 func UpdateUser(l log.Logger, table *db.UserTable) fiber.Handler {
-	return func(c *fiber.Ctx) error {
+	return func(c fiber.Ctx) error {
 		id, err := strconv.Atoi(c.Params("id"))
 		if err != nil {
 			l.Debug("msg", "invalid ID", "error", err, "id", c.Params("id"))
@@ -86,14 +86,14 @@ func UpdateUser(l log.Logger, table *db.UserTable) fiber.Handler {
 		}
 
 		var user db.User
-		err = c.BodyParser(&user)
+		err = c.Bind().Body(&user)
 		if err != nil {
 			return c.Status(http.StatusBadRequest).SendString(err.Error())
 		}
 
 		user.ID = id
 
-		err = table.UpdateUser(c.Context(), &user)
+		err = table.UpdateUser(c.RequestCtx(), &user)
 		if err != nil {
 			if errors.Is(err, db.ErrNoUser) {
 				return c.Status(http.StatusNotFound).SendString("User not found")
@@ -108,7 +108,7 @@ func UpdateUser(l log.Logger, table *db.UserTable) fiber.Handler {
 
 // DeleteUser removes a user by ID.
 func DeleteUser(l log.Logger, table *db.UserTable) fiber.Handler {
-	return func(c *fiber.Ctx) error {
+	return func(c fiber.Ctx) error {
 		id, err := strconv.Atoi(c.Params("id"))
 		if err != nil {
 			l.Debug("msg", "invalid ID", "error", err, "id", c.Params("id"))
@@ -116,7 +116,7 @@ func DeleteUser(l log.Logger, table *db.UserTable) fiber.Handler {
 			return c.Status(http.StatusBadRequest).SendString(fmt.Sprintf("Invalid ID: %v", err))
 		}
 
-		err = table.DeleteUser(c.Context(), id)
+		err = table.DeleteUser(c.RequestCtx(), id)
 		if err != nil {
 			if errors.Is(err, db.ErrNoUser) {
 				return c.Status(http.StatusNotFound).SendString("User not found")

@@ -5,7 +5,7 @@ import (
 	"net/http"
 
 	"github.com/cobaltspeech/log"
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 	"github.com/kylrth/disco-bouncer/pkg/bouncerbot"
 )
 
@@ -26,9 +26,9 @@ type Migrator interface {
 }
 
 func MigrateUser(l log.Logger, dg *bouncerbot.Bot) fiber.Handler {
-	return func(c *fiber.Ctx) error {
+	return func(c fiber.Ctx) error {
 		var migration Migration
-		err := c.BodyParser(&migration)
+		err := c.Bind().Body(&migration)
 		if err != nil {
 			return c.Status(http.StatusBadRequest).SendString(err.Error())
 		}

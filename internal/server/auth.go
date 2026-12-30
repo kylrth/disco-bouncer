@@ -6,16 +6,16 @@ import (
 	"net/http"
 
 	"github.com/cobaltspeech/log"
-	"github.com/gofiber/fiber/v2"
-	"github.com/gofiber/fiber/v2/middleware/session"
-	"github.com/gofiber/storage/postgres/v2"
+	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/session"
+	"github.com/gofiber/storage/postgres/v3"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/kylrth/disco-bouncer/internal/db"
 	"golang.org/x/crypto/bcrypt"
 )
 
 func AddAuthHandlers(l log.Logger, app *fiber.App, pool *pgxpool.Pool, table *db.AdminTable) {
-	sessionStore := session.New(session.Config{
+	sessionStore := session.NewStore(session.Config{
 		Storage: postgres.New(postgres.Config{
 			DB:    pool,
 			Table: "sessions",
@@ -32,19 +32,19 @@ func AddAuthHandlers(l log.Logger, app *fiber.App, pool *pgxpool.Pool, table *db
 }
 
 func Login(l log.Logger, table *db.AdminTable, sessionStore *session.Store) fiber.Handler {
-	return func(c *fiber.Ctx) error {
+	return func(c fiber.Ctx) error {
 		var input struct {
 			Username string `json:"username"`
 			Password string `json:"password"`
 		}
 
-		err := c.BodyParser(&input)
+		err := c.Bind().Body(&input)
 		if err != nil {
 			return c.Status(http.StatusBadRequest).
 				SendString(fmt.Sprintf("Failed to parse body: %v", err))
 		}
 
-		success, err := table.CheckPassword(c.Context(), input.Username, input.Password)
+		success, err := table.CheckPassword(c.RequestCtx(), input.Username, input.Password)
 		if err != nil {
 			return serverError(l, c, "Failed to check password", err)
 		}
@@ -67,7 +67,7 @@ func Login(l log.Logger, table *db.AdminTable, sessionStore *session.Store) fibe
 }
 
 func Logout(l log.Logger, sessionStore *session.Store) fiber.Handler {
-	return func(c *fiber.Ctx) error {
+	return func(c fiber.Ctx) error {
 		sess, err := sessionStore.Get(c)
 		if err != nil {
 			return serverError(l, c, "Failed to get session", err)
@@ -93,13 +93,13 @@ func Logout(l log.Logger, sessionStore *session.Store) fiber.Handler {
 }
 
 func ChangePassword(l log.Logger, table *db.AdminTable, sessionStore *session.Store) fiber.Handler {
-	return func(c *fiber.Ctx) error {
+	return func(c fiber.Ctx) error {
 		// get the password
 		var input struct {
 			Old string `json:"old"`
 			New string `json:"new"`
 		}
-		err := c.BodyParser(&input)
+		err := c.Bind().Body(&input)
 		if err != nil {
 			return c.Status(http.StatusBadRequest).SendString("Failed to parse body")
 		}
@@ -123,7 +123,7 @@ func ChangePassword(l log.Logger, table *db.AdminTable, sessionStore *session.St
 			return c.Status(http.StatusBadRequest).SendString("Password too short")
 		}
 
-		success, err := table.CheckPassword(c.Context(), username, input.Old)
+		success, err := table.CheckPassword(c.RequestCtx(), username, input.Old)
 		if err != nil {
 			return serverError(l, c, "Failed to check password", HiddenError{err})
 		}
@@ -133,7 +133,7 @@ func ChangePassword(l log.Logger, table *db.AdminTable, sessionStore *session.St
 			return c.Status(http.StatusUnauthorized).SendString("Invalid credentials")
 		}
 
-		err = table.ChangePassword(c.Context(), username, input.New)
+		err = table.ChangePassword(c.RequestCtx(), username, input.New)
 		if err != nil {
 			if errors.Is(err, bcrypt.ErrPasswordTooLong) {
 				return c.Status(http.StatusBadRequest).SendString("Password too long")
@@ -147,7 +147,7 @@ func ChangePassword(l log.Logger, table *db.AdminTable, sessionStore *session.St
 }
 
 func AuthMiddleware(l log.Logger, sessionStore *session.Store) fiber.Handler {
-	return func(c *fiber.Ctx) error {
+	return func(c fiber.Ctx) error {
 		sess, err := sessionStore.Get(c)
 		if err != nil {
 			l.Info("msg", "request not authenticated")

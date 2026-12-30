@@ -78,7 +78,6 @@ func (f *filters) formatWhereString() string {
 
 	if f.keyHash != "" {
 		out.WriteString(" WHERE name_key_hash=$" + strconv.Itoa(currentIndex))
-		currentIndex++ //nolint:ineffassign,wastedassign // will be needed with more filter values
 	}
 
 	return out.String()
@@ -135,7 +134,8 @@ func (t *UserTable) GetUsers(ctx context.Context, opts ...FilterOption) ([]*User
 		out = append(out, &u)
 	}
 
-	logInfo := []any{"msg", "got all users", "count", len(out)}
+	logInfo := []any{ //nolint:prealloc // not performance critical
+		"msg", "got all users", "count", len(out)}
 	logInfo = append(logInfo, f.logInfo()...)
 	t.logger.Debug(logInfo...)
 

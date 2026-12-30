@@ -77,7 +77,7 @@ func joinURL(baseURL, endpoint string) (string, error) {
 		return "", err
 	}
 
-	base.Path, err = url.JoinPath(base.Path, endp.Path)
+	base.Path, err = url.JoinPath(base.Path, endp.Path) //nolint:gosec // endpoint string is trusted
 	if err != nil {
 		return "", err
 	}
