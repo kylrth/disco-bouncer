@@ -1,3 +1,4 @@
+//nolint:goconst // lots of repeated test strings are okay
 package db_test
 
 import (
@@ -9,7 +10,7 @@ import (
 	"github.com/cobaltspeech/log/pkg/testinglog"
 	"github.com/jackc/pgx/v5"
 	"github.com/kylrth/disco-bouncer/internal/db"
-	"github.com/pashagolub/pgxmock/v2"
+	"github.com/pashagolub/pgxmock/v6"
 )
 
 // AnyBcrypt satisfies pgxmock.Argument.

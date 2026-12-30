@@ -87,12 +87,9 @@ func getYearIfPresent(s string) string {
 		}
 	}
 
-	yearEnd := strings.Index(s, " ")
-	if yearEnd == -1 {
-		return s
-	}
+	yearPart, _, _ := strings.Cut(s, " ")
 
-	return s[:yearEnd]
+	return yearPart
 }
 
 func checkRoleFilled(l log.Logger, field, name string) {

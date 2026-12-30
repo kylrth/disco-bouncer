@@ -60,7 +60,7 @@ func (s *UsersService) GetAllUsers(ctx context.Context, opts ...FilterOption) ([
 
 // GetUser gets the information of the user with the specified ID.
 func (s *UsersService) GetUser(ctx context.Context, id int) (*db.User, error) {
-	p, err := url.JoinPath("/api/users", strconv.Itoa(id))
+	p, err := url.JoinPath("/api/users", strconv.Itoa(id)) //nolint:gosec // safe because was int
 	if err != nil {
 		return nil, err
 	}
@@ -81,7 +81,7 @@ func (s *UsersService) CreateUser(ctx context.Context, u *db.User) (int, error) 
 
 // UpdateUser updates the information for an existing user, selected by u.ID.
 func (s *UsersService) UpdateUser(ctx context.Context, u *db.User) error {
-	p, err := url.JoinPath("/api/users", strconv.Itoa(u.ID))
+	p, err := url.JoinPath("/api/users", strconv.Itoa(u.ID)) //nolint:gosec // safe because was int
 	if err != nil {
 		return err
 	}
@@ -93,7 +93,7 @@ func (s *UsersService) UpdateUser(ctx context.Context, u *db.User) error {
 
 // DeleteUser removes the user from the server.
 func (s *UsersService) DeleteUser(ctx context.Context, id int) error {
-	p, err := url.JoinPath("/api/users", strconv.Itoa(id))
+	p, err := url.JoinPath("/api/users", strconv.Itoa(id)) //nolint:gosec // safe because was int
 	if err != nil {
 		return err
 	}

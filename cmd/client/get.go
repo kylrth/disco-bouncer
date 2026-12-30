@@ -65,7 +65,13 @@ func get(c *client.Client, ids []string) error {
 
 	// header
 	w.Write([]string{ //nolint:errcheck // We're writing to stdout.
-		"id", "name", "name_key_hash", "finish_year", "professor", "ta", "student_leadership",
+		"id",
+		"name", //nolint:goconst // nah
+		"name_key_hash",
+		"finish_year",
+		"professor",
+		"ta",
+		"student_leadership",
 		"alumni_board",
 	})
 

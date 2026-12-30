@@ -9,8 +9,8 @@ import (
 
 	"github.com/bwmarrin/discordgo"
 	"github.com/cobaltspeech/log"
-	"github.com/gofiber/fiber/v2"
-	"github.com/gofiber/fiber/v2/middleware/logger"
+	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/logger"
 	_ "github.com/golang-migrate/migrate/v4/database/postgres"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/spf13/cobra"
@@ -52,7 +52,7 @@ func serve(l log.Logger, pool *pgxpool.Pool) error {
 	uTable := db.NewUserTable(l, pool)
 
 	app := fiber.New()
-	app.Use(logger.New(logger.Config{Output: os.Stderr}))
+	app.Use(logger.New(logger.Config{Stream: os.Stderr}))
 	server.AddAuthHandlers(l, app, pool, aTable)
 	server.AddCRUDHandlers(l, app, uTable)
 

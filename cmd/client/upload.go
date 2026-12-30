@@ -185,7 +185,7 @@ func promptUser(c chan<- *db.User) {
 }
 
 func isUploadHeader(line []string) bool {
-	return line[0] == "name" &&
+	return line[0] == "name" && //nolint:goconst // nah
 		line[1] == "finish_year" &&
 		line[2] == "professor" &&
 		line[3] == "ta" &&

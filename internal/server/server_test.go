@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cenkalti/backoff/v4"
+	"github.com/cenkalti/backoff/v7"
 	"github.com/cobaltspeech/log"
 	"github.com/cobaltspeech/log/pkg/testinglog"
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 	_ "github.com/golang-migrate/migrate/v4/database/postgres"
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
@@ -24,8 +24,8 @@ import (
 	"github.com/kylrth/disco-bouncer/pkg/bouncerbot"
 	"github.com/kylrth/disco-bouncer/pkg/client"
 	"github.com/kylrth/disco-bouncer/pkg/encrypt"
-	"github.com/ory/dockertest/v3"
-	"github.com/ory/dockertest/v3/docker"
+	"github.com/moby/moby/api/types/container"
+	"github.com/ory/dockertest/v4"
 )
 
 func TestMain(m *testing.M) {
@@ -36,7 +36,9 @@ func TestMain(m *testing.M) {
 		return
 	}
 
-	done, err := setupDBPool()
+	ctx := context.Background()
+
+	done, err := setupDBPool(ctx)
 	if err != nil {
 		fmt.Println("failed to set up database pool:", err)
 		done()
@@ -52,53 +54,51 @@ func TestMain(m *testing.M) {
 
 var dbPool *pgxpool.Pool
 
-func setupDBPool() (done func(), err error) {
+func setupDBPool(ctx context.Context) (done func(), err error) {
 	done = func() {}
+	const hardTimeout = 120 // seconds until hard shutdown
 	// connect to Docker
-	pool, err := dockertest.NewPool("")
+	pool, err := dockertest.NewPool(ctx, "", dockertest.WithMaxWait(2*time.Minute),
+		dockertest.WithMaxWait(hardTimeout*time.Second),
+	)
 	if err != nil {
 		return done, fmt.Errorf("could not construct docker pool: %w", err)
-	}
-	err = pool.Client.Ping()
-	if err != nil {
-		return done, fmt.Errorf("could not connect to docker: %w", err)
 	}
 
 	const pgUser = "testuser"
 	const pgPass = "testpass"
-	const hardTimeout = 120 // seconds until hard shutdown
 
 	// start Postgres container
-	resource, err := pool.RunWithOptions(&dockertest.RunOptions{
-		Repository: "postgres",
-		Tag:        "18",
-		Env: []string{
+	resource, err := pool.Run(ctx, "postgres",
+		dockertest.WithTag("18"),
+		dockertest.WithEnv([]string{
 			"POSTGRES_USER=" + pgUser,
 			"POSTGRES_PASSWORD=" + pgPass,
-		},
-	}, func(config *docker.HostConfig) {
-		config.AutoRemove = true
-		config.RestartPolicy = docker.NeverRestart()
-	})
+		}),
+		dockertest.WithHostConfig(
+			func(config *container.HostConfig) {
+				config.RestartPolicy = container.RestartPolicy{
+					Name:              container.RestartPolicyDisabled,
+					MaximumRetryCount: 0,
+				}
+				config.AutoRemove = true
+			},
+		),
+	)
 	if err != nil {
 		return done, fmt.Errorf("could not start postgres instance: %w", err)
 	}
 	done = func() {
-		finalErr := pool.Purge(resource)
+		finalErr := pool.Close(ctx)
 		if finalErr != nil {
 			fmt.Println("could not purge postgres instance:", finalErr)
 		}
 	}
-	err = resource.Expire(hardTimeout)
-	if err != nil {
-		return done, fmt.Errorf("could not set expiration on postgres instance: %w", err)
-	}
 
 	// connect to Postgres
-	pool.MaxWait = hardTimeout * time.Second
 	pgURI := fmt.Sprintf("postgres://%s:%s@%s/%s?sslmode=disable",
 		pgUser, pgPass, resource.GetHostPort("5432/tcp"), pgUser)
-	err = pool.Retry(func() error {
+	err = pool.Retry(ctx, hardTimeout*time.Second, func() error {
 		// apply migrations to set up tables
 		newErr := db.ApplyMigrations(pgURI)
 		if newErr != nil && !isStartupErr(newErr) {
@@ -112,7 +112,7 @@ func setupDBPool() (done func(), err error) {
 	}
 
 	// open connection
-	dbPool, err = pgxpool.New(context.Background(), pgURI)
+	dbPool, err = pgxpool.New(ctx, pgURI)
 	if err != nil {
 		return done, fmt.Errorf("failed to connect after running migrations: %w", err)
 	}
